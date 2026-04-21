@@ -18,7 +18,7 @@ router.post(
 
 router.post(
   '/refresh',
-  [body('refreshToken').isString().notEmpty().withMessage('Refresh token is required')],
+  [body('refreshToken').optional().isString()],
   validateRequest,
   refresh
 );

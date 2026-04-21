@@ -6,6 +6,7 @@ import { hashToken, generateRefreshToken } from '../utils/tokens.js';
 import { parseDurationMs } from '../utils/duration.js';
 import { env } from '../config/env.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
+import { generateCsrfToken } from '../middleware/csrf.js';
 
 function toPublicUser(user) {
   const id = user._id != null ? user._id.toString() : String(user.id);
@@ -52,6 +53,55 @@ async function issueSession(user) {
   };
 }
 
+function normalizeSameSite(value) {
+  const v = String(value || '').toLowerCase();
+  if (v === 'strict') return 'strict';
+  if (v === 'none') return 'none';
+  return 'lax';
+}
+
+function cookieOptions(maxAgeMs, { httpOnly = true } = {}) {
+  return {
+    httpOnly,
+    secure: env.cookieSecure,
+    sameSite: normalizeSameSite(env.cookieSameSite),
+    domain: env.cookieDomain,
+    path: '/',
+    maxAge: maxAgeMs,
+  };
+}
+
+function setSessionCookies(res, session) {
+  const accessTtlMs = parseDurationMs(env.jwtAccessExpiresIn);
+  const refreshTtlMs = parseDurationMs(env.jwtRefreshExpiresIn);
+  const csrfToken = generateCsrfToken();
+
+  res.cookie(
+    env.accessCookieName,
+    session.accessToken,
+    cookieOptions(accessTtlMs, { httpOnly: true })
+  );
+  res.cookie(
+    env.refreshCookieName,
+    session.refreshToken,
+    cookieOptions(refreshTtlMs, { httpOnly: true })
+  );
+  res.cookie(env.csrfCookieName, csrfToken, cookieOptions(refreshTtlMs, { httpOnly: false }));
+}
+
+function clearSessionCookies(res) {
+  const clearOptions = {
+    secure: env.cookieSecure,
+    sameSite: normalizeSameSite(env.cookieSameSite),
+    domain: env.cookieDomain,
+    path: '/',
+  };
+
+  res.clearCookie(env.accessCookieName, clearOptions);
+  res.clearCookie(env.refreshCookieName, clearOptions);
+  res.clearCookie(env.csrfCookieName, clearOptions);
+}
+
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
@@ -71,10 +121,14 @@ export const login = asyncHandler(async (req, res) => {
   }
 
   const session = await issueSession(user);
+  setSessionCookies(res, session);
 
   res.json({
     success: true,
-    data: session,
+    data: {
+      expiresIn: session.expiresIn,
+      user: session.user,
+    },
   });
 });
 
@@ -99,7 +153,7 @@ async function buildRotatedTokens(doc) {
 }
 
 export const refresh = asyncHandler(async (req, res) => {
-  const raw = req.body?.refreshToken;
+  const raw = req.cookies?.[env.refreshCookieName] ?? req.body?.refreshToken;
   if (!raw || typeof raw !== 'string') {
     return res.status(400).json({
       success: false,
@@ -118,9 +172,12 @@ export const refresh = asyncHandler(async (req, res) => {
 
   if (doc) {
     const tokens = await buildRotatedTokens(doc);
+    setSessionCookies(res, tokens);
     return res.json({
       success: true,
-      data: tokens,
+      data: {
+        expiresIn: tokens.expiresIn,
+      },
     });
   }
 
@@ -140,7 +197,7 @@ export const refresh = asyncHandler(async (req, res) => {
 });
 
 export const logout = asyncHandler(async (req, res) => {
-  const raw = req.body?.refreshToken;
+  const raw = req.cookies?.[env.refreshCookieName] ?? req.body?.refreshToken;
   if (raw && typeof raw === 'string') {
     const tokenHash = hashToken(raw.trim());
     const doc = await RefreshToken.findOne({ tokenHash }).select('familyId').lean();
@@ -149,6 +206,7 @@ export const logout = asyncHandler(async (req, res) => {
     }
   }
 
+  clearSessionCookies(res);
   res.json({ success: true, message: 'Logged out' });
 });
 

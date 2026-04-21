@@ -1,16 +1,19 @@
 import { verifyAccessToken } from '../utils/jwt.js';
 import { User } from '../models/User.js';
 import { asyncHandler } from './asyncHandler.js';
+import { env } from '../config/env.js';
 
 export const protect = asyncHandler(async (req, res, next) => {
   const header = req.headers.authorization;
-  if (!header?.startsWith('Bearer ')) {
+  const bearerToken = header?.startsWith('Bearer ') ? header.slice(7) : null;
+  const cookieToken = req.cookies?.[env.accessCookieName] ?? null;
+  const token = bearerToken || cookieToken;
+
+  if (!token) {
     const err = new Error('Not authorized, token missing');
     err.statusCode = 401;
     throw err;
   }
-
-  const token = header.slice(7);
   let decoded;
   try {
     decoded = verifyAccessToken(token);

@@ -5,8 +5,10 @@ import helmet from 'helmet';
 import compression from 'compression';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
+import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import routes from './routes/index.js';
+import { csrfProtection } from './middleware/csrf.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -26,6 +28,7 @@ app.use(
 );
 app.use(compression());
 app.use(express.json({ limit: '1mb' }));
+app.use(cookieParser());
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));
 
@@ -47,7 +50,7 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'real-estate-society-api' });
 });
 
-app.use('/api/v1', authLimiter, routes);
+app.use('/api/v1', authLimiter, csrfProtection, routes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

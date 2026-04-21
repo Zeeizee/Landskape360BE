@@ -14,6 +14,11 @@ function loadEnv() {
   const jwtSecret = process.env.JWT_SECRET;
   const jwtAccessExpiresIn = process.env.JWT_ACCESS_EXPIRES_IN || '15m';
   const jwtRefreshExpiresIn = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
+  const cookieSecure =
+    process.env.COOKIE_SECURE != null
+      ? process.env.COOKIE_SECURE === 'true'
+      : (process.env.NODE_ENV || 'development') === 'production';
+  const cookieSameSite = (process.env.COOKIE_SAME_SITE || 'lax').toLowerCase();
 
   /** One JWT sign at boot — avoids decoding every login/refresh to get expiresIn. */
   const accessTokenTtlSec = (() => {
@@ -34,6 +39,12 @@ function loadEnv() {
     jwtAccessExpiresIn,
     jwtRefreshExpiresIn,
     accessTokenTtlSec,
+    cookieSecure,
+    cookieSameSite,
+    cookieDomain: process.env.COOKIE_DOMAIN || undefined,
+    accessCookieName: process.env.ACCESS_COOKIE_NAME || 'rms_access',
+    refreshCookieName: process.env.REFRESH_COOKIE_NAME || 'rms_refresh',
+    csrfCookieName: process.env.CSRF_COOKIE_NAME || 'rms_csrf',
   };
 }
 
