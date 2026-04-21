@@ -52,6 +52,10 @@ app.get('/health', (_req, res) => {
 
 app.use('/api/v1', authLimiter, csrfProtection, routes);
 
+
+
+
+
 app.use(notFoundHandler);
 app.use(errorHandler);
 

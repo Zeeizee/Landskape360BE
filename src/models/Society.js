@@ -4,7 +4,7 @@ const numberField = { type: Number, default: 0, min: 0 };
 
 const societySchema = new mongoose.Schema(
   {
-    name: { type: String, required: true, trim: true, maxlength: 120, unique: true },
+    name: { type: String, required: true, trim: true, maxlength: 120 },
     contactPrimary: { type: String, trim: true, maxlength: 40, default: '' },
     contactSecondary: { type: String, trim: true, maxlength: 40, default: '' },
     email: { type: String, trim: true, lowercase: true, maxlength: 120, default: '' },
