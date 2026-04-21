@@ -87,6 +87,19 @@ function setSessionCookies(res, session) {
     cookieOptions(refreshTtlMs, { httpOnly: true })
   );
   res.cookie(env.csrfCookieName, csrfToken, cookieOptions(refreshTtlMs, { httpOnly: false }));
+  return csrfToken;
+}
+
+function ensureCsrfCookie(req, res) {
+  const refreshTtlMs = parseDurationMs(env.jwtRefreshExpiresIn);
+  const csrfFromCookie = req.cookies?.[env.csrfCookieName];
+  if (csrfFromCookie && typeof csrfFromCookie === 'string') {
+    return csrfFromCookie;
+  }
+
+  const csrfToken = generateCsrfToken();
+  res.cookie(env.csrfCookieName, csrfToken, cookieOptions(refreshTtlMs, { httpOnly: false }));
+  return csrfToken;
 }
 
 function clearSessionCookies(res) {
@@ -121,13 +134,14 @@ export const login = asyncHandler(async (req, res) => {
   }
 
   const session = await issueSession(user);
-  setSessionCookies(res, session);
+  const csrfToken = setSessionCookies(res, session);
 
   res.json({
     success: true,
     data: {
       expiresIn: session.expiresIn,
       user: session.user,
+      csrfToken,
     },
   });
 });
@@ -172,11 +186,12 @@ export const refresh = asyncHandler(async (req, res) => {
 
   if (doc) {
     const tokens = await buildRotatedTokens(doc);
-    setSessionCookies(res, tokens);
+    const csrfToken = setSessionCookies(res, tokens);
     return res.json({
       success: true,
       data: {
         expiresIn: tokens.expiresIn,
+        csrfToken,
       },
     });
   }
@@ -211,8 +226,9 @@ export const logout = asyncHandler(async (req, res) => {
 });
 
 export const me = asyncHandler(async (req, res) => {
+  const csrfToken = ensureCsrfCookie(req, res);
   res.json({
     success: true,
-    data: { user: toPublicUser(req.user) },
+    data: { user: toPublicUser(req.user), csrfToken },
   });
 });

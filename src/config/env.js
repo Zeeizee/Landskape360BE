@@ -18,7 +18,8 @@ function loadEnv() {
     process.env.COOKIE_SECURE != null
       ? process.env.COOKIE_SECURE === 'true'
       : (process.env.NODE_ENV || 'development') === 'production';
-  const cookieSameSite = (process.env.COOKIE_SAME_SITE || 'lax').toLowerCase();
+  const defaultSameSite = (process.env.NODE_ENV || 'development') === 'production' ? 'none' : 'lax';
+  const cookieSameSite = (process.env.COOKIE_SAME_SITE || defaultSameSite).toLowerCase();
 
   /** One JWT sign at boot — avoids decoding every login/refresh to get expiresIn. */
   const accessTokenTtlSec = (() => {

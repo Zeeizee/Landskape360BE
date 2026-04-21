@@ -14,6 +14,7 @@ export function generateCsrfToken() {
 export function csrfProtection(req, res, next) {
   if (SAFE_METHODS.has(req.method)) return next();
   if (req.path === '/auth/login') return next();
+  if (req.path === '/auth/refresh') return next();
 
   const csrfHeader = req.get('x-csrf-token');
   const csrfCookie = readTokenCookie(req);
