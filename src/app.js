@@ -22,7 +22,18 @@ app.use(
 );
 app.use(
   cors({
-    origin: env.clientOrigin,
+    // Must echo a concrete Origin when credentials: true — never use * or browsers will not send cookies.
+    origin(origin, callback) {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      if (env.clientOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
     credentials: true,
   })
 );
@@ -37,8 +48,7 @@ const authLimiter = rateLimit({
   max: 100,
   standardHeaders: true,
   legacyHeaders: false,
-  // Local development can trigger many requests quickly (HMR, retries, rapid form tests).
-  // Keep throttling enabled only in production-like environments.
+ 
   skip: () => env.nodeEnv !== 'production',
   message: {
     success: false,

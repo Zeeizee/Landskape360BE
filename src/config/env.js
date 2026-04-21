@@ -5,6 +5,23 @@ dotenv.config();
 
 const required = ['MONGODB_URI', 'JWT_SECRET'];
 
+/** Comma-separated list, e.g. https://app.netlify.app,http://localhost:5173. Trailing slashes are stripped so CORS matches browser Origin. */
+function normalizeOrigin(s) {
+  let t = s.trim();
+  while (t.endsWith('/')) t = t.slice(0, -1);
+  return t;
+}
+
+function parseClientOrigins(raw) {
+  const fallback = 'http://localhost:5173';
+  if (!raw || typeof raw !== 'string') return [fallback];
+  const list = raw
+    .split(',')
+    .map((s) => normalizeOrigin(s))
+    .filter(Boolean);
+  return list.length ? list : [fallback];
+}
+
 function loadEnv() {
   const missing = required.filter((key) => !process.env[key]);
   if (missing.length > 0) {
@@ -31,10 +48,13 @@ function loadEnv() {
     return 900;
   })();
 
+  const clientOrigins = parseClientOrigins(process.env.CLIENT_ORIGIN);
+
   return {
     nodeEnv: process.env.NODE_ENV || 'development',
     port: Number(process.env.PORT) || 5000,
-    clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+    clientOrigin: clientOrigins[0],
+    clientOrigins,
     mongodbUri: process.env.MONGODB_URI,
     jwtSecret,
     jwtAccessExpiresIn,
