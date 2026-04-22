@@ -139,6 +139,8 @@ export const login = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: {
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
       expiresIn: session.expiresIn,
       user: session.user,
       csrfToken,
@@ -190,6 +192,8 @@ export const refresh = asyncHandler(async (req, res) => {
     return res.json({
       success: true,
       data: {
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
         expiresIn: tokens.expiresIn,
         csrfToken,
       },
